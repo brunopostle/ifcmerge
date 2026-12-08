@@ -509,12 +509,15 @@ sub get_original_id {
 # been replaced by a different entity (the GlobalId changed, or for entities
 # without a GlobalId the class changed), assume this and every later base ID
 # were deleted and their IDs reused for new entities. This is rejected if an
-# entity unchanged from base still refers to one of these IDs, since then it
-# can't have been deleted, and the merge continues as before (typically with a
-# class_changed conflict). Returns the first reused ID, or undef
+# entity unchanged from base still refers to one of these IDs, or if a
+# GlobalId from one of these base entities is still in the file (as happens
+# when every entity is renumbered), since then it can't have been deleted, and
+# the merge continues as before (typically with a class_changed conflict).
+# Returns the first reused ID, or undef
 sub find_reused_ids {
     my ($ifc, $base) = @_;
     my $base_last = $base->last;
+    my $guid = qr/^'[0-9A-Za-z_\$]{22}'$/;
     my $first;
     for my $id ($base->file_ids)
     {
@@ -522,7 +525,6 @@ sub find_reused_ids {
         next if $ifc->{file}->{$id} eq $base->{file}->{$id};
         my ($base_class, @base_attr) = $base->class_attributes($id);
         my ($class, @attr) = $ifc->class_attributes($id);
-        my $guid = qr/^'[0-9A-Za-z_\$]{22}'$/;
         my $has_guids = (@attr and @base_attr and $attr[0] =~ $guid and $base_attr[0] =~ $guid);
         # a class changed in place (IfcOpenShell reassign_class) keeps its GlobalId
         if ($has_guids ? $attr[0] ne $base_attr[0] : lc $class ne lc $base_class)
@@ -540,6 +542,16 @@ sub find_reused_ids {
         {
             return undef if $ref >= $first and $ref <= $base_last;
         }
+    }
+    my %guids;
+    for my $id ($ifc->file_ids)
+    {
+        $guids{$1} = 1 if $ifc->{file}->{$id} =~ /^[_[:alnum:]]+\(('[0-9A-Za-z_\$]{22}')[,)]/;
+    }
+    for my $id (grep {$_ >= $first} $base->file_ids)
+    {
+        my ($base_class, @base_attr) = $base->class_attributes($id);
+        return undef if @base_attr and $base_attr[0] =~ $guid and $guids{$base_attr[0]};
     }
     return $first;
 }

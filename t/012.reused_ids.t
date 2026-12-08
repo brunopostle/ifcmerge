@@ -181,4 +181,37 @@ for my $flag ('', '--prioritise-local') {
     like($result->{output}, qr/class_changed/, 'class_changed conflict is reported');
 }
 
+# Both sides renumbered every entity (a re-export), so the GlobalIds are still
+# there under other IDs and nothing was deleted
+{
+    my %e = (
+        project => "IFCPROJECT('0000000000000000000001',\$,'Project',\$,\$,\$,\$,\$,\$)",
+        site    => "IFCSITE('0000000000000000000002',\$,'Site',\$,\$,\$,\$,\$,.ELEMENT.,\$,\$,\$,\$,\$)",
+        wall    => "IFCWALL('0000000000000000000003',\$,'Wall',\$,\$,\$,\$,\$,\$)",
+        agg     => "IFCRELAGGREGATES('0000000000000000000004',\$,\$,\$,#P,(#S))",
+        cont    => "IFCRELCONTAINEDINSPATIALSTRUCTURE('0000000000000000000005',\$,\$,\$,(#W),#S)",
+    );
+    my $numbered = sub {
+        my %id = @_;
+        my @records;
+        for my $name (sort { $id{$a} <=> $id{$b} } keys %id) {
+            (my $r = $e{$name}) =~ s/#P/#$id{project}/;
+            $r =~ s/#S/#$id{site}/g;
+            $r =~ s/#W/#$id{wall}/;
+            push @records, "#$id{$name}=$r";
+        }
+        return @records;
+    };
+    write_ifc('base.ifc', $numbered->(project => 1, site => 2, wall => 3, agg => 4, cont => 5));
+    my @local = $numbered->(project => 5, site => 4, wall => 1, agg => 2, cont => 3);
+    s/'Wall'/'Wall2'/ for @local;
+    write_ifc('local.ifc', @local);
+    my @remote = $numbered->(project => 2, site => 3, wall => 4, agg => 5, cont => 1);
+    s/'Site'/'Site2'/ for @remote;
+    write_ifc('remote.ifc', @remote);
+    my $result = run_merge('');
+    is($result->{exit_code}, 1, 'Renumbered entities on both sides fails');
+    like($result->{output}, qr/class_changed/, 'class_changed conflict is reported');
+}
+
 done_testing();
