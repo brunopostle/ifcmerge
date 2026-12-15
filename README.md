@@ -93,6 +93,11 @@ automatically:
   both sides are combined. Other lists, which are either ordered (material
   layers, nested objects, curve points and segments) or edited by replacing
   members (representation items, styles, units), are reported as conflicts
+- **Reordered sets**: The members of a SET attribute (representation items,
+  styles, units, faces, relationship members and so on) are unordered, so a
+  fork that only writes them in a different order hasn't changed them. This
+  doesn't conflict with a change to the same set, or with the entity being
+  deleted, in the other fork. Ordered lists are still compared in order
 - **Reused step IDs**: An application that opens a file after the last entities
   were deleted may give new entities the IDs of the deleted ones. This is
   detected when an entity at a base ID has a different GlobalId, or for

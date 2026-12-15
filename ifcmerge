@@ -286,15 +286,19 @@ for my $id ($remote->modified_ids)
         my @merged_attr;
         for my $i (0 .. scalar(@base_attr) -1)
         {
-            if ($base_attr[$i] eq $local_attr[$i]
-            and $base_attr[$i] eq $remote_attr[$i])
+            # compare SETs of ids regardless of the order of their members
+            my $base_key = canonical_attribute($base_class, $i + 1, $base_attr[$i]);
+            my $local_key = canonical_attribute($base_class, $i + 1, $local_attr[$i]);
+            my $remote_key = canonical_attribute($base_class, $i + 1, $remote_attr[$i]);
+            if ($base_key eq $local_key
+            and $base_key eq $remote_key)
             {
                 # simple case attribute not modified
                 $merged_attr[$i] = $base_attr[$i];
             }
-            elsif ($base_attr[$i] ne $local_attr[$i]
-               and $base_attr[$i] ne $remote_attr[$i]
-               and $local_attr[$i] ne $remote_attr[$i])
+            elsif ($base_key ne $local_key
+               and $base_key ne $remote_key
+               and $local_key ne $remote_key)
             {
                 # attribute modified in local and remote
                 if (is_mergeable_set($local_class, $i + 1)
@@ -366,7 +370,7 @@ for my $id ($remote->modified_ids)
                     });
                 }
             }
-            elsif ($base_attr[$i] ne $local_attr[$i])
+            elsif ($base_key ne $local_key)
             {
                 # local only modified, or local and base both identically modified
                 $merged_attr[$i] = $local_attr[$i];
@@ -537,7 +541,7 @@ sub find_reused_ids {
     for my $id ($ifc->file_ids)
     {
         next unless defined $base->{file}->{$id};
-        next unless $ifc->{file}->{$id} eq $base->{file}->{$id};
+        next unless canonical_entity($ifc->{file}->{$id}) eq canonical_entity($base->{file}->{$id});
         for my $ref (_referenced_ids($ifc->{file}->{$id}))
         {
             return undef if $ref >= $first and $ref <= $base_last;
@@ -600,6 +604,178 @@ sub is_mergeable_set {
     # IfcTypeObject and subtypes, HasPropertySets
     return 1 if $class =~ /^Ifc(\w+Type|Type\w*|DoorStyle|WindowStyle)$/i and $index == 6;
     return 0;
+}
+
+# helper function to decide if an attribute is a SET, whose members are
+# unordered, so that a change in their order is not a change. An application
+# may write SETs in any order, IfcOpenShell may sort them on save.
+# $index is the 1-based attribute position
+sub is_set_attribute {
+    my ($class, $index) = @_;
+    state $set_attributes = _set_attributes();
+    return $set_attributes->{uc $class}->{$index} ? 1 : 0;
+}
+
+# SET attributes of entity references by attribute position. Attributes that
+# are a SET in one schema and ordered in another (IfcRelNests.RelatedObjects) are
+# left out. Generated from IFC2X3, IFC4 and IFC4X3_ADD2 by tools/set_attributes.py
+sub _set_attributes {
+    my %by_index = (
+    # BEGIN GENERATED SET ATTRIBUTES
+    1 => [qw(
+        IFCADVANCEDFACE IFCANGULARDIMENSION IFCAPPROVALPROPERTYRELATIONSHIP
+        IFCCLASSIFICATIONNOTATION IFCCLOSEDSHELL IFCCONNECTEDFACESET
+        IFCDERIVEDUNIT IFCDIAMETERDIMENSION IFCDIMENSIONCURVEDIRECTEDCALLOUT
+        IFCDRAUGHTINGCALLOUT IFCFACE IFCFACEBASEDSURFACEMODEL IFCFACESURFACE
+        IFCGEOMETRICCURVESET IFCGEOMETRICSET IFCLINEARDIMENSION
+        IFCMATERIALCLASSIFICATIONRELATIONSHIP IFCOPENSHELL
+        IFCPRESENTATIONSTYLEASSIGNMENT IFCRADIUSDIMENSION
+        IFCSHELLBASEDSURFACEMODEL IFCSTRUCTUREDDIMENSIONCALLOUT
+        IFCUNITASSIGNMENT
+    )],
+    2 => [qw(
+        IFCADVANCEDBREPWITHVOIDS IFCANNOTATIONCURVEOCCURRENCE
+        IFCANNOTATIONFILLAREA IFCANNOTATIONFILLAREAOCCURRENCE
+        IFCANNOTATIONSURFACEOCCURRENCE IFCANNOTATIONSYMBOLOCCURRENCE
+        IFCANNOTATIONTEXTOCCURRENCE IFCAPPLIEDVALUERELATIONSHIP
+        IFCCLASSIFICATIONITEMRELATIONSHIP
+        IFCCONSTRAINTCLASSIFICATIONRELATIONSHIP IFCCURVEBOUNDEDSURFACE
+        IFCDIMENSIONCURVE IFCDIMENSIONCURVETERMINATOR
+        IFCEXTENDEDMATERIALPROPERTIES IFCFACETEDBREPWITHVOIDS IFCFILLAREASTYLE
+        IFCFILLAREASTYLETILES IFCPROJECTIONCURVE
+        IFCPROPERTYCONSTRAINTRELATIONSHIP IFCREFERENCESVALUEDOCUMENT
+        IFCSTYLEDITEM IFCTERMINATORSYMBOL IFCTIMESERIESREFERENCERELATIONSHIP
+        IFCTRIMMEDCURVE
+    )],
+    3 => [qw(
+        IFCCOMPOSITEPROFILEDEF IFCCURVEBOUNDEDPLANE IFCMATERIALCONSTITUENTSET
+        IFCMATERIALPROPERTIES IFCPHYSICALCOMPLEXQUANTITY
+        IFCPRESENTATIONLAYERASSIGNMENT IFCPRESENTATIONLAYERWITHSTYLE
+        IFCPROFILEPROPERTIES IFCRESOURCEAPPROVALRELATIONSHIP IFCSURFACESTYLE
+        IFCTRIMMEDCURVE
+    )],
+    4 => [qw(
+        IFCARBITRARYPROFILEDEFWITHVOIDS IFCCOMPLEXPROPERTY
+        IFCCONSTRAINTRELATIONSHIP IFCDOCUMENTINFORMATIONRELATIONSHIP
+        IFCEXTERNALREFERENCERELATIONSHIP IFCINDEXEDPOLYGONALTEXTUREMAP
+        IFCMATERIALRELATIONSHIP IFCORGANIZATIONRELATIONSHIP IFCREPRESENTATION
+        IFCRESOURCECONSTRAINTRELATIONSHIP IFCSHAPEREPRESENTATION
+        IFCSTYLEDREPRESENTATION IFCTOPOLOGYREPRESENTATION
+    )],
+    5 => [qw(
+        IFCPROPERTYSET IFCRELASSIGNSTASKS IFCRELASSIGNSTOACTOR
+        IFCRELASSIGNSTOCONTROL IFCRELASSIGNSTOGROUP
+        IFCRELASSIGNSTOGROUPBYFACTOR IFCRELASSIGNSTOPROCESS
+        IFCRELASSIGNSTOPRODUCT IFCRELASSIGNSTOPROJECTORDER
+        IFCRELASSIGNSTORESOURCE IFCRELASSOCIATES IFCRELASSOCIATESAPPLIEDVALUE
+        IFCRELASSOCIATESAPPROVAL IFCRELASSOCIATESCLASSIFICATION
+        IFCRELASSOCIATESCONSTRAINT IFCRELASSOCIATESDOCUMENT
+        IFCRELASSOCIATESLIBRARY IFCRELASSOCIATESMATERIAL
+        IFCRELASSOCIATESPROFILEDEF IFCRELASSOCIATESPROFILEPROPERTIES
+        IFCRELCONTAINEDINSPATIALSTRUCTURE IFCRELDEFINESBYOBJECT
+        IFCRELDEFINESBYPROPERTIES IFCRELDEFINESBYTEMPLATE IFCRELDEFINESBYTYPE
+        IFCRELFLOWCONTROLELEMENTS IFCRELOCCUPIESSPACES
+        IFCRELOVERRIDESPROPERTIES IFCRELREFERENCEDINSPATIALSTRUCTURE
+        IFCRELSCHEDULESCOSTITEMS
+    )],
+    6 => [qw(
+        IFCACTUATORTYPE IFCAIRTERMINALBOXTYPE IFCAIRTERMINALTYPE
+        IFCAIRTOAIRHEATRECOVERYTYPE IFCALARMTYPE IFCAUDIOVISUALAPPLIANCETYPE
+        IFCBEAMTYPE IFCBEARINGTYPE IFCBOILERTYPE IFCBUILDINGELEMENTPARTTYPE
+        IFCBUILDINGELEMENTPROXYTYPE IFCBUILTELEMENTTYPE IFCBURNERTYPE
+        IFCCABLECARRIERFITTINGTYPE IFCCABLECARRIERSEGMENTTYPE
+        IFCCABLEFITTINGTYPE IFCCABLESEGMENTTYPE IFCCAISSONFOUNDATIONTYPE
+        IFCCHILLERTYPE IFCCHIMNEYTYPE IFCCIVILELEMENTTYPE IFCCOILTYPE
+        IFCCOLUMNTYPE IFCCOMMUNICATIONSAPPLIANCETYPE IFCCOMPRESSORTYPE
+        IFCCONDENSERTYPE IFCCONSTRUCTIONEQUIPMENTRESOURCETYPE
+        IFCCONSTRUCTIONMATERIALRESOURCETYPE IFCCONSTRUCTIONPRODUCTRESOURCETYPE
+        IFCCONTROLLERTYPE IFCCONVEYORSEGMENTTYPE IFCCOOLEDBEAMTYPE
+        IFCCOOLINGTOWERTYPE IFCCOURSETYPE IFCCOVERINGTYPE IFCCREWRESOURCETYPE
+        IFCCURTAINWALLTYPE IFCDAMPERTYPE IFCDEEPFOUNDATIONTYPE
+        IFCDISCRETEACCESSORYTYPE IFCDISTRIBUTIONBOARDTYPE
+        IFCDISTRIBUTIONCHAMBERELEMENTTYPE IFCDISTRIBUTIONELEMENTTYPE
+        IFCDOORSTYLE IFCDOORTYPE IFCDUCTFITTINGTYPE IFCDUCTSEGMENTTYPE
+        IFCDUCTSILENCERTYPE IFCELECTRICAPPLIANCETYPE
+        IFCELECTRICDISTRIBUTIONBOARDTYPE IFCELECTRICFLOWSTORAGEDEVICETYPE
+        IFCELECTRICFLOWTREATMENTDEVICETYPE IFCELECTRICGENERATORTYPE
+        IFCELECTRICHEATERTYPE IFCELECTRICMOTORTYPE IFCELECTRICTIMECONTROLTYPE
+        IFCELEMENTASSEMBLYTYPE IFCELEMENTQUANTITY IFCENGINETYPE
+        IFCEVAPORATIVECOOLERTYPE IFCEVAPORATORTYPE IFCEVENTTYPE IFCFANTYPE
+        IFCFASTENERTYPE IFCFILTERTYPE IFCFIRESUPPRESSIONTERMINALTYPE
+        IFCFLOWINSTRUMENTTYPE IFCFLOWMETERTYPE IFCFOOTINGTYPE
+        IFCFURNISHINGELEMENTTYPE IFCFURNITURETYPE IFCGASTERMINALTYPE
+        IFCGEOGRAPHICELEMENTTYPE IFCHEATEXCHANGERTYPE IFCHUMIDIFIERTYPE
+        IFCIMPACTPROTECTIONDEVICETYPE IFCINTERCEPTORTYPE IFCJUNCTIONBOXTYPE
+        IFCKERBTYPE IFCLABORRESOURCETYPE IFCLAMPTYPE IFCLIGHTFIXTURETYPE
+        IFCLIQUIDTERMINALTYPE IFCMECHANICALFASTENERTYPE IFCMEDICALDEVICETYPE
+        IFCMEMBERTYPE IFCMOBILETELECOMMUNICATIONSAPPLIANCETYPE
+        IFCMOORINGDEVICETYPE IFCMOTORCONNECTIONTYPE IFCNAVIGATIONELEMENTTYPE
+        IFCOUTLETTYPE IFCPAVEMENTTYPE IFCPILETYPE IFCPIPEFITTINGTYPE
+        IFCPIPESEGMENTTYPE IFCPLATETYPE IFCPROCEDURETYPE
+        IFCPROTECTIVEDEVICETRIPPINGUNITTYPE IFCPROTECTIVEDEVICETYPE
+        IFCPUMPTYPE IFCRAILINGTYPE IFCRAILTYPE IFCRAMPFLIGHTTYPE IFCRAMPTYPE
+        IFCREINFORCINGBARTYPE IFCREINFORCINGMESHTYPE IFCRELADHERESTOELEMENT
+        IFCRELAGGREGATES IFCRELCOVERSBLDGELEMENTS IFCRELCOVERSSPACES
+        IFCRELDECLARES IFCRELPOSITIONS IFCRELSERVICESBUILDINGS IFCROOFTYPE
+        IFCSANITARYTERMINALTYPE IFCSECTIONREINFORCEMENTPROPERTIES
+        IFCSENSORTYPE IFCSHADINGDEVICETYPE IFCSIGNALTYPE IFCSIGNTYPE
+        IFCSLABTYPE IFCSOLARDEVICETYPE IFCSPACEHEATERTYPE IFCSPACETYPE
+        IFCSPATIALZONETYPE IFCSTACKTERMINALTYPE IFCSTAIRFLIGHTTYPE
+        IFCSTAIRTYPE IFCSUBCONTRACTRESOURCETYPE IFCSWITCHINGDEVICETYPE
+        IFCSYSTEMFURNITUREELEMENTTYPE IFCTANKTYPE IFCTASKTYPE
+        IFCTENDONANCHORTYPE IFCTENDONCONDUITTYPE IFCTENDONTYPE
+        IFCTRACKELEMENTTYPE IFCTRANSFORMERTYPE IFCTRANSPORTELEMENTTYPE
+        IFCTUBEBUNDLETYPE IFCTYPEOBJECT IFCTYPEPRODUCT
+        IFCUNITARYCONTROLELEMENTTYPE IFCUNITARYEQUIPMENTTYPE IFCVALVETYPE
+        IFCVEHICLETYPE IFCVIBRATIONDAMPERTYPE IFCVIBRATIONISOLATORTYPE
+        IFCWALLTYPE IFCWASTETERMINALTYPE IFCWINDOWSTYLE IFCWINDOWTYPE
+    )],
+    7 => [qw(
+        IFCCOMPLEXPROPERTYTEMPLATE IFCPROPERTYSETTEMPLATE
+        IFCRELOVERRIDESPROPERTIES IFCWORKCALENDAR
+    )],
+    8 => [qw(
+        IFCINVENTORY IFCPRESENTATIONLAYERWITHSTYLE IFCPROJECT
+        IFCPROJECTLIBRARY IFCRELCONNECTSWITHREALIZINGELEMENTS
+        IFCSTRUCTURALANALYSISMODEL IFCWORKCALENDAR IFCWORKPLAN IFCWORKSCHEDULE
+    )],
+    9 => [qw(
+        IFCSTRUCTURALANALYSISMODEL
+    )],
+    10 => [qw(
+        IFCDOCUMENTINFORMATION
+    )],
+    13 => [qw(
+        IFCMECHANICALSTEELMATERIALPROPERTIES
+    )],
+    # END GENERATED SET ATTRIBUTES
+    );
+    my %set_attributes;
+    for my $index (keys %by_index)
+    {
+        $set_attributes{$_}->{$index} = 1 for @{$by_index{$index}};
+    }
+    return \%set_attributes;
+}
+
+# helper function to write a SET of ids in numeric order, so that SETs that
+# differ only in the order of their members compare equal. Other values,
+# including SETs with members that aren't ids, are returned unchanged
+sub canonical_attribute {
+    my ($class, $index, $value) = @_;
+    return $value unless defined $value
+        and $value =~ /^\(#[0-9]+(,#[0-9]+)*\)$/
+        and is_set_attribute($class, $index);
+    return '('. join(',', map { "#$_" } sort { $a <=> $b } $value =~ /#([0-9]+)/g) .')';
+}
+
+# helper function to write entity text with its SETs of ids in numeric order
+sub canonical_entity {
+    my $text = shift;
+    my ($class, $attributes) = $text =~ /^([_[:alnum:]]+)\((.*)\)$/;
+    return $text unless defined $class;
+    my @attributes = Ifc::_dissemble($attributes);
+    return $class .'('. join(',', map { canonical_attribute($class, $_ + 1, $attributes[$_]) } 0 .. $#attributes) .')';
 }
 
 }
@@ -712,7 +888,8 @@ sub compare
             $self->{added}->{$id} = 1;
         }
         elsif ($self->{file}->{$id} ne $other->{file}->{$id}
-               && _normalise_floats($self->{file}->{$id}) ne _normalise_floats($other->{file}->{$id}))
+               && _normalise_floats(main::canonical_entity($self->{file}->{$id}))
+               ne _normalise_floats(main::canonical_entity($other->{file}->{$id})))
         {
             $self->{modified}->{$id} = 1;
         }

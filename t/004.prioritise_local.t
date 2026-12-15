@@ -175,7 +175,7 @@ sub count_entities_in_range {
          'Output differs from default (--prioritise-local changes behavior)');
 
     # Verify default matches known checksum
-    is($checksum_default, '4946bf1e8453fc65ca6c17025ec0c423',
+    is($checksum_default, '50357118dcce74e44da1b827cfcb1fcb',
        'Default output matches known checksum');
 }
 
