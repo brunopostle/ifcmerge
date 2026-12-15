@@ -329,8 +329,8 @@ for my $id ($remote->modified_ids)
                             delete $merged_ids{$base_id};
                         }
                     }
-                    # FIXME this should be a numeric sort
-                    $merged_attr[$i] = '('. join(',', sort(keys %merged_ids)) .')';
+                    # sort numerically, as applications that canonicalise set order do
+                    $merged_attr[$i] = '('. join(',', sort { substr($a, 1) <=> substr($b, 1) } keys %merged_ids) .')';
                 }
                 elsif ($local_class =~ /^IfcOwnerHistory$/i)
                 {

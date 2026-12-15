@@ -167,7 +167,7 @@ sub count_entities_in_range {
 
     # This is the known good checksum from verified output
     # Both main and refactoring branches should produce this
-    my $expected_checksum = '29d4ac548d16b2006666dbdef3a80de2';
+    my $expected_checksum = '4946bf1e8453fc65ca6c17025ec0c423';
 
     is($checksum, $expected_checksum,
        'Output matches known good checksum (renumbering behavior unchanged)');
