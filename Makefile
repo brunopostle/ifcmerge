@@ -11,3 +11,4 @@ test :
 	perl t/010.ordered_lists.t
 	perl t/011.ids_in_strings.t
 	perl t/012.reused_ids.t
+	perl t/013.numeric_set_order.t
